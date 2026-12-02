@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 from typing import Any
 
@@ -30,10 +31,8 @@ def channel_for_project(project_id: str) -> str:
 
 def _deliver_local(channel: str, event: dict[str, Any]) -> None:
     for queue in list(_subscribers.get(channel, set())):
-        try:
+        with contextlib.suppress(Exception):
             queue.put_nowait(event)
-        except Exception:  # noqa: BLE001
-            pass
 
 
 async def publish(channel: str, event: dict[str, Any]) -> None:
@@ -61,10 +60,8 @@ def publish_sync(channel: str, event: dict[str, Any]) -> None:
         except Exception:  # noqa: BLE001
             pass
     if _loop is not None and _loop.is_running():
-        try:
+        with contextlib.suppress(Exception):
             asyncio.run_coroutine_threadsafe(_deliver_local_async(channel, event), _loop)
-        except Exception:  # noqa: BLE001
-            pass
     elif not published:
         _deliver_local(channel, event)
 
@@ -108,10 +105,8 @@ async def stop_listener() -> None:
     global _listener_task
     if _listener_task:
         _listener_task.cancel()
-        try:
+        with contextlib.suppress(asyncio.CancelledError):
             await _listener_task
-        except asyncio.CancelledError:
-            pass
         _listener_task = None
 
 

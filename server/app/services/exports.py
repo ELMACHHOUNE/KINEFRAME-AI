@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import csv
 import io
 import json
@@ -10,7 +11,12 @@ from PIL import Image, ImageDraw, ImageFont
 
 from app.core.exceptions import NotFoundError, ValidationError
 from app.repositories.content import ExportRepository, TimelineRepository
-from app.repositories.projects import AssetRepository, PanelRepository, ProjectRepository, ShotRepository
+from app.repositories.projects import (
+    AssetRepository,
+    PanelRepository,
+    ProjectRepository,
+    ShotRepository,
+)
 from app.services.assets import AssetService
 from app.storage import get_storage
 from app.utils import oid, utcnow
@@ -52,10 +58,8 @@ class ExportService:
             raise NotFoundError("Export not found", code="export_not_found")
         asset = await self.assets.get(export["asset_id"], owner_id=owner_id)
         if asset:
-            try:
+            with contextlib.suppress(Exception):
                 await self.storage.delete(asset["storage_key"])
-            except Exception:  # noqa: BLE001
-                pass
             await self.assets.delete(asset["id"], owner_id=owner_id)
         await self.exports.delete(export_id, owner_id=owner_id)
 
@@ -197,7 +201,10 @@ class ExportService:
         analyses = await AnalysisRepository().list_project(project_id=project["id"])
         payload = {
             "project": {"id": project["id"], "title": project["title"]},
-            "provider_note": "Analysis results are suggestions from the configured provider. Review before production use.",
+            "provider_note": (
+                "Analysis results are suggestions from the configured provider. "
+                "Review before production use."
+            ),
             "analyses": [
                 {
                     "panel_id": analysis["panel_id"],
@@ -275,7 +282,7 @@ class ExportService:
             f"total {total_seconds:.2f}s · {fps} fps",
         )
         y = height - 100
-        for index, (panel, shot) in enumerate(zip(panels, shots)):
+        for index, (panel, shot) in enumerate(zip(panels, shots, strict=False)):
             if y < 220:
                 pdf.showPage()
                 y = height - 60
@@ -343,7 +350,9 @@ class ExportService:
                 text = (clip.get("text") or "").strip()
                 if not text:
                     continue
-                entries.append((clip.get("start_frame", 0), clip.get("start_frame", 0) + clip.get("duration_frames", 1), text))
+                start = int(clip.get("start_frame", 0))
+                end = start + int(clip.get("duration_frames", 1))
+                entries.append((start, end, text))
         if not entries:
             raise ValidationError("Timeline has no captions to export", code="no_captions")
         entries.sort()

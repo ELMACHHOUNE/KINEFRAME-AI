@@ -4,6 +4,7 @@ from typing import Any
 
 from app.core.config import settings
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
+from app.rendering.renderer import output_dimensions
 from app.repositories.content import (
     RenderJobRepository,
     TimelineRepository,
@@ -15,18 +16,16 @@ from app.repositories.projects import (
     ProjectRepository,
     ShotRepository,
 )
-from app.rendering.renderer import output_dimensions
 from app.schemas.timeline import (
     CameraKeyframe,
     ClipTransition,
-    Timeline,
     TimelineClip,
     TimelineTrack,
     TimelineUpdate,
     compute_total_frames,
     normalize_keyframes,
 )
-from app.utils import oid, seconds_to_frames, utcnow
+from app.utils import oid, utcnow
 
 
 class TimelineService:
@@ -134,9 +133,10 @@ class TimelineService:
             doc["created_at"] = now
             await self.timelines.create_timeline(doc)
         updated = await self.timelines.by_project(project_id)
+        cover_asset = shots[0].get("panel_asset_id")
         await self.projects.update(
             project_id,
-            {"status": "ready", "cover_asset_id": oid(shots[0].get("panel_asset_id")) if shots[0].get("panel_asset_id") else None},
+            {"status": "ready", "cover_asset_id": oid(cover_asset) if cover_asset else None},
             owner_id=owner_id,
         )
         return updated or {}
@@ -301,7 +301,8 @@ class TimelineService:
             timeline=timeline,
             label=label or "Manual snapshot",
         )
-        version["total_frames"] = timeline.get("total_frames", 0)\n        count = await self.versions.count({"project_id": oid(project_id)})
+        version["total_frames"] = timeline.get("total_frames", 0)
+        count = await self.versions.count({"project_id": oid(project_id)})
         if count > 50:
             oldest = await self.versions.find_many(
                 {"project_id": oid(project_id)}, sort=[("version", 1)], limit=count - 50
@@ -314,7 +315,10 @@ class TimelineService:
         project = await self.projects.get(project_id, owner_id=owner_id)
         if not project:
             raise NotFoundError("Project not found", code="project_not_found")
-        items = await self.versions.list_project(project_id)\n        for item in items:\n            item["total_frames"] = (item.get("timeline") or {}).get("total_frames", 0)\n        return items
+        items = await self.versions.list_project(project_id)
+        for item in items:
+            item["total_frames"] = (item.get("timeline") or {}).get("total_frames", 0)
+        return items
 
     async def restore_version(self, version_id: str, owner_id: str) -> dict[str, Any]:
         version = await self.versions.get(version_id, owner_id=owner_id)

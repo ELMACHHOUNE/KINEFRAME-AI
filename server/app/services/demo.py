@@ -3,7 +3,6 @@ from __future__ import annotations
 from typing import Any
 
 from app.ai.cinematography.analyzer import cache_key_for
-from app.core.exceptions import NotFoundError
 from app.repositories.content import AnalysisRepository
 from app.repositories.projects import (
     AssetRepository,
@@ -28,9 +27,9 @@ from app.services.demo_art import DEMO_SHOTS, build_panels, build_sheet
 from app.services.timeline import TimelineService
 from app.utils import oid, seconds_to_frames, utcnow
 
-DEMO_TITLE = "The Last Frame — A Cinematic Storyboard"
+DEMO_TITLE = "The Last Frame - A Cinematic Storyboard"
 DEMO_DESCRIPTION = (
-    "A six-panel synthetic storyboard demonstrating KINÉFRAME AI: a city at sunset, "
+    "A six-panel synthetic storyboard demonstrating KINEFRAME AI: a city at sunset, "
     "a character by a window, a letter, a reading, a reaction, and a departure."
 )
 GRID = [(40, 40), (680, 40), (1320, 40), (40, 560), (680, 560), (1320, 560)]
@@ -77,7 +76,9 @@ class DemoService:
                 "target_duration_seconds": 26,
             },
         )
-        project_id = project["id"]
+        return await self.populate(project["id"], owner_id)
+
+    async def populate(self, project_id: str, owner_id: str) -> dict[str, Any]:
         panels = build_panels()
         sheet_bytes = build_sheet(panels)
         sheet_asset, sheet_thumb = await self.asset_service.store_image(
@@ -107,7 +108,7 @@ class DemoService:
         shots: list[dict[str, Any]] = []
         sheet_width = sheet_asset.get("width") or 1920
         sheet_height = sheet_asset.get("height") or 1080
-        for index, ((name, data), meta) in enumerate(zip(panels, DEMO_SHOTS)):
+        for index, ((name, data), meta) in enumerate(zip(panels, DEMO_SHOTS, strict=False)):
             asset, thumb = await self.asset_service.store_image(
                 owner_id=owner_id,
                 project_id=project_id,
@@ -184,6 +185,8 @@ class DemoService:
         await TimelineService().build_from_shots(
             project_id=project_id, owner_id=owner_id, shots=shots, fps=24
         )
+        from app.services.projects import ProjectService
+
         return await ProjectService().get(project_id, owner_id)
 
     def _analysis_for(self, index: int, panel_id: str, meta: dict[str, Any], owner_id: str) -> PanelAnalysis:

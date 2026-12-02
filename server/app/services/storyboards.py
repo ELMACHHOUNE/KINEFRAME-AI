@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Awaitable, Callable
+import contextlib
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 from app.ai.preprocessing.image import (
     load_image,
@@ -369,10 +371,8 @@ class StoryboardService:
             return
         asset = await self.assets.get(asset_id, owner_id=owner_id)
         if asset:
-            try:
+            with contextlib.suppress(Exception):
                 await self.storage.delete(asset["storage_key"])
-            except Exception:  # noqa: BLE001
-                pass
             await self.assets.delete(asset_id, owner_id=owner_id)
 
     async def _remove_clip_from_timeline(self, panel: dict[str, Any]) -> None:

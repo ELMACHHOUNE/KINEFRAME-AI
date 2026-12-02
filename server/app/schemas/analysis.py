@@ -80,8 +80,8 @@ class Point(PyModel):
 
 
 class Framing(PyModel):
-    x: float = Field(ge=0, le=1)
-    y: float = Field(ge=0, le=1)
+    x: float = Field(default=0.5, ge=0, le=1)
+    y: float = Field(default=0.5, ge=0, le=1)
     scale: float = Field(default=1.0, ge=0.5, le=4.0)
 
 
@@ -171,6 +171,21 @@ class AnalyzeResult(PyModel):
     job_id: str
     panel_count: int
     message: str
+
+
+class ShotCameraSuggestion(PyModel):
+    shot_id: str
+    camera_movement: CameraMovement
+    confidence: float = Field(default=0.5, ge=0, le=1)
+    rationale: str = ""
+
+
+class ShotDurationSuggestion(PyModel):
+    shot_id: str
+    duration_frames: int = Field(ge=1, le=24000)
+    duration_seconds: float = Field(ge=0.5, le=20)
+    fps: int = Field(ge=1, le=120)
+    rationale: str = ""
 
 
 class TimelineGenerateRequest(PyModel):

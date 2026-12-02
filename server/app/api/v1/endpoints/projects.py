@@ -57,7 +57,7 @@ async def create_project(payload: ProjectCreate, user=Depends(get_current_user))
     if payload.with_demo_content:
         from app.services.demo import DemoService
 
-        await DemoService().create(user["id"])
+        return await DemoService().populate(project["id"], user["id"])
     return project
 
 

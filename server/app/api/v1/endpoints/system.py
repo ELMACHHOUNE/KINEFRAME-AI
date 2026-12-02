@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import shutil
-
 from fastapi import APIRouter
 
 from app.ai.providers.vision import provider_status
@@ -74,6 +72,7 @@ async def system_info():
 
 
 @router.get("/system/capabilities", response_model=CapabilityOut)
+@router.get("/ai/capabilities", response_model=CapabilityOut)
 async def capabilities():
     import shutil as which_shutil
 
@@ -124,7 +123,8 @@ async def usage():
         },
         {"$sort": {"calls": -1}},
     ]
-    rows = await AiUsageRepository().col.aggregate(pipeline).to_list(length=50)
+    cursor = await AiUsageRepository().col.aggregate(pipeline)
+    rows = await cursor.to_list(length=50)
     return [
         AiUsageOut(
             provider=row["_id"]["provider"],

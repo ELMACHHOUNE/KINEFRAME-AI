@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pymongo import ASCENDING, DESCENDING, IndexModel, TEXT
+from pymongo import ASCENDING, DESCENDING, TEXT, IndexModel
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.asynchronous.mongo_client import AsyncMongoClient
 
@@ -119,6 +119,10 @@ async def ensure_indexes() -> None:
             )
         ]
     )
+    job_indexes = await db.render_jobs.index_information()
+    idempotency_index = job_indexes.get("uniq_job_idempotency")
+    if idempotency_index and not idempotency_index.get("partialFilterExpression"):
+        await db.render_jobs.drop_index("uniq_job_idempotency")
     await db.render_jobs.create_indexes(
         [
             IndexModel([("project_id", ASCENDING), ("created_at", DESCENDING)], name="jobs_project"),
@@ -126,7 +130,7 @@ async def ensure_indexes() -> None:
             IndexModel(
                 [("idempotency_key", ASCENDING)],
                 unique=True,
-                sparse=True,
+                partialFilterExpression={"idempotency_key": {"$type": "string"}},
                 name="uniq_job_idempotency",
             ),
         ]

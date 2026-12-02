@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import shutil
 import tempfile
 import threading
 from pathlib import Path
@@ -11,15 +10,15 @@ from typing import Any
 from app.core.config import settings
 from app.core.exceptions import ConflictError, NotFoundError, RenderError
 from app.core.logging import get_logger
-from app.repositories.content import RenderJobRepository
-from app.repositories.projects import AssetRepository, ProjectRepository
 from app.rendering.renderer import (
     RenderOptions,
     cleanup_temp,
     render_timeline,
 )
+from app.repositories.content import RenderJobRepository
+from app.repositories.projects import AssetRepository, ProjectRepository
 from app.schemas.render import RenderCreate
-from app.schemas.timeline import Timeline, TimelineClip
+from app.schemas.timeline import Timeline
 from app.services.events import channel_for_project, channel_for_user, publish
 from app.services.jobs import JobService
 from app.storage import get_storage

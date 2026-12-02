@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import contextlib
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 from fastapi.responses import StreamingResponse
 
+from app.api.v1.endpoints.render import content_disposition
 from app.core.exceptions import NotFoundError, ValidationError
 from app.dependencies import get_current_user, get_owned_project
 from app.repositories.projects import AssetRepository
@@ -13,7 +15,6 @@ from app.schemas.render import AssetList, AssetOut
 from app.services.assets import AssetService
 from app.services.files import read_upload_limited, validate_audio_bytes
 from app.storage import get_storage
-from app.api.v1.endpoints.render import content_disposition
 
 router = APIRouter(tags=["assets"])
 assets = AssetRepository()
@@ -22,9 +23,15 @@ storage = get_storage()
 
 
 @router.post(
+    "/projects/{project_id}/assets/upload",
+    response_model=AssetOut,
+    status_code=status.HTTP_201_CREATED,
+)
+@router.post(
     "/projects/{project_id}/assets",
     response_model=AssetOut,
     status_code=status.HTTP_201_CREATED,
+    include_in_schema=False,
 )
 async def upload_asset(
     project=Depends(get_owned_project),
@@ -89,15 +96,18 @@ async def delete_asset(asset_id: str, user=Depends(get_current_user)):
     asset = await assets.get(asset_id, owner_id=user["id"])
     if not asset:
         raise NotFoundError("Asset not found", code="asset_not_found")
-    try:
+    with contextlib.suppress(Exception):
         await storage.delete(asset["storage_key"])
-    except Exception:  # noqa: BLE001
-        pass
     await assets.delete(asset_id, owner_id=user["id"])
     return MessageOut(message="Asset deleted")
 
 
-@router.get("/projects/{project_id}/assets/list", response_model=AssetList)
+@router.get("/projects/{project_id}/assets", response_model=AssetList)
+@router.get(
+    "/projects/{project_id}/assets/list",
+    response_model=AssetList,
+    include_in_schema=False,
+)
 async def list_assets(project=Depends(get_owned_project)):
     items, total = await assets.list_project(project["id"])
     return AssetList(items=items, total=total)

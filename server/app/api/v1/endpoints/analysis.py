@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, status
 
+from app.core.exceptions import NotFoundError
 from app.dependencies import get_current_user, get_owned_project
 from app.repositories.projects import PanelRepository
 from app.schemas.analysis import (
@@ -9,11 +10,14 @@ from app.schemas.analysis import (
     AnalyzeRequest,
     AnalyzeResult,
     PanelAnalysis,
+    ShotCameraSuggestion,
+    ShotDurationSuggestion,
     TimelineGenerateRequest,
 )
 from app.schemas.timeline import ShotOut, Timeline, TimelineGenerateResult
 from app.services.analysis import AnalysisService, TimelineGenerationService
 from app.services.jobs import JobService
+from app.utils import seconds_to_frames
 from app.workers.dispatcher import submit_task
 
 router = APIRouter(tags=["analysis"])
@@ -29,10 +33,11 @@ panels = PanelRepository()
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def analyze_project(
-    payload: AnalyzeRequest,
+    payload: AnalyzeRequest | None = None,
     project=Depends(get_owned_project),
     user=Depends(get_current_user),
 ):
+    payload = payload or AnalyzeRequest()
     job = await jobs.create(
         kind="analysis",
         project_id=project["id"],
@@ -60,13 +65,12 @@ async def analyze_project(
 )
 async def analyze_panel(
     panel_id: str,
-    payload: AnalyzeRequest,
+    payload: AnalyzeRequest | None = None,
     user=Depends(get_current_user),
 ):
+    payload = payload or AnalyzeRequest()
     panel = await panels.get(panel_id, owner_id=user["id"])
     if not panel:
-        from app.core.exceptions import NotFoundError
-
         raise NotFoundError("Panel not found", code="panel_not_found")
     job = await jobs.create(
         kind="analysis",
@@ -92,8 +96,6 @@ async def get_panel_analysis(panel_id: str, user=Depends(get_current_user)):
 async def get_analysis_history(panel_id: str, user=Depends(get_current_user)):
     panel = await panels.get(panel_id, owner_id=user["id"])
     if not panel:
-        from app.core.exceptions import NotFoundError
-
         raise NotFoundError("Panel not found", code="panel_not_found")
     return await service.analyses.list_panel(panel_id)
 
@@ -108,10 +110,11 @@ async def project_analyses(project=Depends(get_owned_project), user=Depends(get_
     response_model=TimelineGenerateResult,
 )
 async def generate_timeline(
-    payload: TimelineGenerateRequest,
+    payload: TimelineGenerateRequest | None = None,
     project=Depends(get_owned_project),
     user=Depends(get_current_user),
 ):
+    payload = payload or TimelineGenerateRequest()
     timeline_doc = await generation.generate(
         project_id=project["id"],
         owner_id=user["id"],
@@ -131,8 +134,6 @@ async def generate_timeline(
 async def suggest_panel_cinematography(panel_id: str, user=Depends(get_current_user)):
     panel = await panels.get(panel_id, owner_id=user["id"])
     if not panel:
-        from app.core.exceptions import NotFoundError
-
         raise NotFoundError("Panel not found", code="panel_not_found")
     await service.analyze_panels(
         project_id=panel["project_id"],
@@ -143,3 +144,46 @@ async def suggest_panel_cinematography(panel_id: str, user=Depends(get_current_u
     )
     record = await service.latest_analysis(panel_id, user["id"])
     return record["result"]
+
+
+async def _shot_and_analysis(shot_id: str, owner_id: str):
+    shot = await service.shots.get(shot_id, owner_id=owner_id)
+    if not shot:
+        raise NotFoundError("Shot not found", code="shot_not_found")
+    try:
+        record = await service.latest_analysis(shot["panel_id"], owner_id)
+    except NotFoundError:
+        await service.analyze_panels(
+            project_id=shot["project_id"],
+            owner_id=owner_id,
+            panel_ids=[shot["panel_id"]],
+            provider_id="rule_based",
+        )
+        record = await service.latest_analysis(shot["panel_id"], owner_id)
+    return shot, PanelAnalysis.model_validate(record["result"])
+
+
+@router.post("/shots/{shot_id}/suggest-camera", response_model=ShotCameraSuggestion)
+async def suggest_shot_camera(shot_id: str, user=Depends(get_current_user)):
+    _, analysis = await _shot_and_analysis(shot_id, user["id"])
+    return ShotCameraSuggestion(
+        shot_id=shot_id,
+        camera_movement=analysis.recommendation.camera_movement,
+        confidence=analysis.semantic_confidence,
+        rationale=analysis.uncertainty.reason or analysis.observations.description,
+    )
+
+
+@router.post("/shots/{shot_id}/suggest-duration", response_model=ShotDurationSuggestion)
+async def suggest_shot_duration(shot_id: str, user=Depends(get_current_user)):
+    shot, analysis = await _shot_and_analysis(shot_id, user["id"])
+    project = await service.projects.get(shot["project_id"], owner_id=user["id"])
+    fps = int((project or {}).get("settings", {}).get("fps", 24))
+    duration_seconds = analysis.recommendation.duration_seconds
+    return ShotDurationSuggestion(
+        shot_id=shot_id,
+        duration_frames=max(6, seconds_to_frames(duration_seconds, fps)),
+        duration_seconds=duration_seconds,
+        fps=fps,
+        rationale=analysis.uncertainty.reason or analysis.observations.description,
+    )

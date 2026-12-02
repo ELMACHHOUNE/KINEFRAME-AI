@@ -22,7 +22,6 @@ from app.schemas.storyboard import (
 from app.services.files import read_upload_limited
 from app.services.jobs import JobService
 from app.services.storyboards import StoryboardService
-from app.utils import oid
 from app.workers.dispatcher import submit_task
 
 router = APIRouter(tags=["storyboards"])
@@ -91,6 +90,12 @@ async def upload_storyboard(
     "/storyboards/{storyboard_id}/detect",
     response_model=DetectionResult,
     status_code=status.HTTP_202_ACCEPTED,
+)
+@router.post(
+    "/storyboards/{storyboard_id}/detect-panels",
+    response_model=DetectionResult,
+    status_code=status.HTTP_202_ACCEPTED,
+    include_in_schema=False,
 )
 async def detect_storyboard(storyboard_id: str, user=Depends(get_current_user)):
     page = await service.get_page(storyboard_id, user["id"])

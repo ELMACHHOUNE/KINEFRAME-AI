@@ -3,13 +3,13 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from app.core.config import settings
 from app.core.exceptions import RenderError
 from app.rendering.camera import keyframes_to_zoompan, max_rotation, rotation_filter_expression
-from app.schemas.timeline import TimelineClip
 
 PRESETS = {
     "draft": ("veryfast", 28),
@@ -58,8 +58,8 @@ def shot_filter(
     height: int,
     fps: int,
 ) -> str:
-    input_width = width * 2
-    input_height = height * 2
+    width * 2
+    height * 2
     has_rotation = max_rotation(keyframes) > 0.05
     if has_rotation:
         zoom_width = int(width * 1.3) // 2 * 2
@@ -174,7 +174,12 @@ def combine_clips(
     for path in clip_paths[1:]:
         args.extend(["-i", str(path)])
     chains: list[str] = []
-    previous = "0:v"
+    for index in range(len(clip_paths)):
+        chains.append(
+            f"[{index}:v]settb=AVTB,setpts=PTS-STARTPTS,"
+            f"scale={width}:{height},setsar=1,format=yuv420p[src{index}]"
+        )
+    previous = "src0"
     previous_duration = durations_frames[0] / fps
     for index in range(1, len(clip_paths)):
         transition = transitions[index - 1] if index - 1 < len(transitions) else {"type": "cut", "duration_frames": 0}
@@ -182,7 +187,7 @@ def combine_clips(
         transition_frames = int(transition.get("duration_frames", 0))
         if transition_type == "cut" or transition_frames <= 0:
             label = f"v{index}"
-            chains.append(f"[{previous}][{index}:v]concat=n=2:v=1:a=0[{label}]")
+            chains.append(f"[{previous}][src{index}]concat=n=2:v=1:a=0[{label}]")
             previous = label
             previous_duration += durations_frames[index] / fps
         else:
@@ -193,7 +198,7 @@ def combine_clips(
             )
             if duration < 0.04:
                 label = f"v{index}"
-                chains.append(f"[{previous}][{index}:v]concat=n=2:v=1:a=0[{label}]")
+                chains.append(f"[{previous}][src{index}]concat=n=2:v=1:a=0[{label}]")
                 previous = label
                 previous_duration += durations_frames[index] / fps
                 continue
@@ -201,7 +206,7 @@ def combine_clips(
             label = f"v{index}"
             xfade = TRANSITION_MAP.get(transition_type, "fade")
             chains.append(
-                f"[{previous}][{index}:v]xfade=transition={xfade}:duration={duration:.4f}:offset={offset:.4f}[{label}]"
+                f"[{previous}][src{index}]xfade=transition={xfade}:duration={duration:.4f}:offset={offset:.4f}[{label}]"
             )
             previous = label
             previous_duration = previous_duration + durations_frames[index] / fps - duration
@@ -301,25 +306,44 @@ def mux_final(
     if filters:
         args.extend(["-filter_complex", ";".join(filters)])
     args.extend(mapping)
-    args.extend(
-        [
-            "-c:v",
-            "libx264",
-            "-preset",
-            preset,
-            "-crf",
-            str(crf),
-            "-pix_fmt",
-            "yuv420p",
-            "-r",
-            str(fps),
-            "-t",
-            f"{duration_seconds:.4f}",
-        ]
-    )
-    if audio_filter:
-        args.extend(["-c:a", "aac", "-b:a", "192k"])
-    args.extend(["-movflags", "+faststart", str(output_path)])
+    is_webm = output_path.suffix.lower() == ".webm"
+    args.extend(["-pix_fmt", "yuv420p", "-r", str(fps), "-t", f"{duration_seconds:.4f}"])
+    if is_webm:
+        vp9_crf = {"draft": 40, "standard": 32, "high": 28}.get(quality, 32)
+        args.extend(
+            [
+                "-c:v",
+                "libvpx-vp9",
+                "-crf",
+                str(vp9_crf),
+                "-b:v",
+                "0",
+                "-row-mt",
+                "1",
+                "-deadline",
+                "good",
+                "-cpu-used",
+                "2",
+            ]
+        )
+        if audio_filter:
+            args.extend(["-c:a", "libopus", "-b:a", "160k"])
+    else:
+        args.extend(
+            [
+                "-c:v",
+                "libx264",
+                "-preset",
+                preset,
+                "-crf",
+                str(crf),
+                "-movflags",
+                "+faststart",
+            ]
+        )
+        if audio_filter:
+            args.extend(["-c:a", "aac", "-b:a", "192k"])
+    args.append(str(output_path))
     run_ffmpeg(args)
 
 

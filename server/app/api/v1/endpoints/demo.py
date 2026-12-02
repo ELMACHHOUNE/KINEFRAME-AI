@@ -17,9 +17,9 @@ render = RenderService()
 async def demo_status(user=Depends(get_current_user)):
     project = await demo.find_demo(user["id"])
     return {
-        "available": False,
+        "available": project is not None,
         "project_id": project["id"] if project else None,
-        "message": "Demo project is ready" if project else "No demo project yet",
+        "message": "Demo project is ready" if project else "Demo project can be created",
     }
 
 

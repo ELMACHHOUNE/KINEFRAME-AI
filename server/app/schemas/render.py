@@ -87,7 +87,18 @@ class ExportOut(PyModel):
     owner_id: str
     render_job_id: str | None = None
     asset_id: str
-    kind: Literal["mp4", "webm", "contact_sheet", "shot_list_csv", "timeline_json", "camera_report", "analysis_report", "pdf_report", "zip_package", "srt"]
+    kind: Literal[
+        "mp4",
+        "webm",
+        "contact_sheet",
+        "shot_list_csv",
+        "timeline_json",
+        "camera_report",
+        "analysis_report",
+        "pdf_report",
+        "zip_package",
+        "srt",
+    ]
     filename: str
     size_bytes: int
     duration_seconds: float | None = None

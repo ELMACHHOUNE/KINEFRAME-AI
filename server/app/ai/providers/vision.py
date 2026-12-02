@@ -104,7 +104,6 @@ class LocalVisionProvider:
                 except ImportError:  # pragma: no cover
                     from transformers import AutoModelForImageTextToText as ModelClass
 
-                import torch
 
                 device = settings.ai_device
                 if device == "auto":
@@ -126,9 +125,10 @@ class LocalVisionProvider:
     async def analyze_panel(self, image: bytes, context: dict[str, Any]) -> PanelAnalysis:
         await self._load()
         try:
+            import io
+
             import torch
             from PIL import Image
-            import io
 
             pil = Image.open(io.BytesIO(image)).convert("RGB")
             messages = [

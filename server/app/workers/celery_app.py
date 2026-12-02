@@ -6,7 +6,12 @@ from celery import Celery
 
 from app.core.config import settings
 from app.core.logging import configure_logging
-from app.workers.pipelines import run_analysis, run_panel_detection, run_render_job, run_with_runtime
+from app.workers.pipelines import (
+    run_analysis,
+    run_panel_detection,
+    run_render_job,
+    run_with_runtime,
+)
 
 configure_logging(settings.log_level)
 

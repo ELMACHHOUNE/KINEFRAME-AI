@@ -57,7 +57,8 @@ class AnalysisRepository(BaseRepository):
                 }
             },
         ]
-        rows = await self.col.aggregate(pipeline).to_list(length=500)
+        cursor = await self.col.aggregate(pipeline)
+        rows = await cursor.to_list(length=500)
         return [document_out(row["doc"]) for row in rows]
 
 

@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import asyncio
 from typing import Any
 
-from app.core.database import database, connect_database, disconnect_database
+from app.core import database as db_module
 from app.core.logging import get_logger
 from app.core.redis import init_redis
 from app.services.analysis import AnalysisService
@@ -116,9 +115,9 @@ async def run_analysis(job_id: str) -> None:
 
 
 async def run_with_runtime(func, **kwargs: Any) -> None:
-    owns_db = database is None
+    owns_db = db_module.database is None
     if owns_db:
-        await connect_database()
+        await db_module.connect_database()
     try:
         await init_redis()
         await init_storage()
@@ -128,7 +127,7 @@ async def run_with_runtime(func, **kwargs: Any) -> None:
             from app.core.redis import close_redis
 
             await close_redis()
-            await disconnect_database()
+            await db_module.disconnect_database()
 
 
 TASKS = {

@@ -38,11 +38,11 @@ def content_disposition(filename: str, inline: bool = False) -> str:
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def create_render(
-    payload: RenderCreate,
+    payload: RenderCreate | None = None,
     project=Depends(get_owned_project),
     user=Depends(get_current_user),
 ):
-    return await service.create_render(project["id"], user["id"], payload)
+    return await service.create_render(project["id"], user["id"], payload or RenderCreate())
 
 
 @router.get("/projects/{project_id}/jobs", response_model=RenderJobList)
@@ -58,16 +58,19 @@ async def my_jobs(user=Depends(get_current_user)):
 
 
 @router.get("/jobs/{job_id}", response_model=RenderJobOut)
+@router.get("/render-jobs/{job_id}", response_model=RenderJobOut)
 async def get_job(job_id: str, user=Depends(get_current_user)):
     return await service.jobs.get(job_id, user["id"])
 
 
 @router.post("/jobs/{job_id}/cancel", response_model=RenderJobOut)
+@router.post("/render-jobs/{job_id}/cancel", response_model=RenderJobOut)
 async def cancel_job(job_id: str, user=Depends(get_current_user)):
     return await service.cancel(job_id, user["id"])
 
 
 @router.post("/jobs/{job_id}/retry", response_model=RenderJobOut, status_code=202)
+@router.post("/render-jobs/{job_id}/retry", response_model=RenderJobOut, status_code=202)
 async def retry_job(job_id: str, user=Depends(get_current_user)):
     return await service.retry(job_id, user["id"])
 
@@ -111,7 +114,7 @@ async def download_export(
     export = await exports.exports.get(export_id, owner_id=user["id"])
     if not export:
         raise NotFoundError("Export not found", code="export_not_found")
-    asset = await assets.get(export["asset_id"], owner_id=user["id"])
+    asset = await exports.assets.get(export["asset_id"], owner_id=user["id"])
     if not asset:
         raise NotFoundError("Export file not found", code="asset_not_found")
     headers = {

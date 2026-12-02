@@ -190,10 +190,7 @@ _adapter: StorageAdapter | None = None
 def get_storage() -> StorageAdapter:
     global _adapter
     if _adapter is None:
-        if settings.storage_driver == "s3":
-            _adapter = S3Storage()
-        else:
-            _adapter = LocalStorage(settings.local_storage_path)
+        _adapter = S3Storage() if settings.storage_driver == "s3" else LocalStorage(settings.local_storage_path)
     return _adapter
 
 

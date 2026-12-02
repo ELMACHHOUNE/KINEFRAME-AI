@@ -11,6 +11,7 @@ from app.core.database import connect_database, disconnect_database
 from app.core.logging import configure_logging, get_logger
 from app.core.redis import close_redis, init_redis
 from app.middleware.setup import install_error_handlers, install_middleware
+from app.schemas.system import HealthOut
 from app.services.events import set_main_loop, start_listener, stop_listener
 from app.storage import get_storage
 from app.websockets.router import router as websocket_router
@@ -57,6 +58,11 @@ install_error_handlers(app)
 app.include_router(api_router, prefix=settings.api_base_url)
 app.include_router(websocket_router)
 app.include_router(websocket_router, prefix=settings.api_base_url)
+
+from app.api.v1.endpoints.system import health_live, health_ready  # noqa: E402
+
+app.add_api_route("/health/live", health_live, methods=["GET"], response_model=HealthOut, tags=["system"])
+app.add_api_route("/health/ready", health_ready, methods=["GET"], response_model=HealthOut, tags=["system"])
 
 
 @app.get("/", include_in_schema=False)

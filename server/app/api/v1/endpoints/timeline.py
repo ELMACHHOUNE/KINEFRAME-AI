@@ -8,7 +8,7 @@ from pydantic import Field
 
 from app.core.exceptions import NotFoundError, ValidationError
 from app.dependencies import get_current_user, get_owned_project
-from app.schemas.auth import MessageOut, PyModel
+from app.schemas.auth import PyModel
 from app.schemas.timeline import (
     ShotOut,
     ShotUpdate,
@@ -110,6 +110,14 @@ async def restore_version(
     if timeline.get("project_id") != project["id"]:
         raise NotFoundError("Version not found", code="version_not_found")
     return timeline
+
+
+@router.post("/timeline/versions/{version_id}/restore", response_model=Timeline)
+async def restore_version_by_id(
+    version_id: str,
+    user=Depends(get_current_user),
+):
+    return await service.restore_version(version_id, user["id"])
 
 
 @router.post("/projects/{project_id}/assistant", response_model=AssistantProposal)

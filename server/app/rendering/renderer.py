@@ -1,18 +1,19 @@
 from __future__ import annotations
 
+import contextlib
 import os
 import tempfile
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from app.core.exceptions import RenderError
 from app.rendering.ffmpeg import (
     combine_clips,
     extract_thumbnail,
     mux_final,
-    probe_summary,
     render_shot,
     validate_output,
 )
@@ -249,9 +250,8 @@ def render_timeline(
             expected_height=height,
             expected_fps=fps,
         )
-        if options.format == "webm":
-            if summary.get("video_codec") not in {"vp9", "vp8", "av1"}:
-                raise RenderError("WebM container contains an unexpected codec")
+        if options.format == "webm" and summary.get("video_codec") not in {"vp9", "vp8", "av1"}:
+            raise RenderError("WebM container contains an unexpected codec")
         thumbnail = temp / "thumbnail.jpg"
         try:
             extract_thumbnail(final_path, thumbnail, min(1.0, duration_seconds / 2))
@@ -278,10 +278,8 @@ def render_timeline(
 def cleanup_temp(path: Path) -> None:
     try:
         for child in path.iterdir():
-            try:
+            with contextlib.suppress(OSError):
                 child.unlink()
-            except OSError:
-                pass
         path.rmdir()
     except OSError:
         pass
@@ -290,7 +288,5 @@ def cleanup_temp(path: Path) -> None:
 def remove_file(path: Path | None) -> None:
     if path is None:
         return
-    try:
+    with contextlib.suppress(OSError):
         os.unlink(path)
-    except OSError:
-        pass

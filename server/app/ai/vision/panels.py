@@ -103,12 +103,14 @@ def _merge_candidates(candidates: list[PanelCandidate]) -> list[PanelCandidate]:
             if overlap > 0.30:
                 duplicate = True
                 break
+            margin_x = max(2, int(existing.width * 0.01))
+            margin_y = max(2, int(existing.height * 0.01))
             if (
-                candidate.x >= existing.x
-                and candidate.y >= existing.y
-                and candidate.x + candidate.width <= existing.x + existing.width
-                and candidate.y + candidate.height <= existing.y + existing.height
-                and candidate.area / max(1, existing.area) > 0.65
+                candidate.x >= existing.x - margin_x
+                and candidate.y >= existing.y - margin_y
+                and candidate.x + candidate.width <= existing.x + existing.width + margin_x
+                and candidate.y + candidate.height <= existing.y + existing.height + margin_y
+                and candidate.area < existing.area * 0.9
             ):
                 duplicate = True
                 break

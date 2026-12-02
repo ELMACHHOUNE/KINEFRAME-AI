@@ -6,7 +6,6 @@ from fastapi.responses import JSONResponse
 from app.core.config import settings
 from app.core.exceptions import ForbiddenError, RateLimitError
 from app.core.redis import rate_limit
-from app.core.security import decode_token
 from app.dependencies import get_current_user, require_csrf
 from app.repositories.content import AuditRepository
 from app.schemas.auth import (
@@ -143,10 +142,6 @@ async def forgot_password(payload: ForgotPasswordIn, request: Request):
 @router.post("/reset-password", response_model=MessageOut)
 async def reset_password(payload: ResetPasswordIn, request: Request):
     await check_auth_rate(request, "reset")
-    try:
-        decode_token(payload.token, expected_type="reset")
-    except Exception:  # noqa: BLE001
-        pass
     await service.reset_password(payload.token, payload.new_password)
     return MessageOut(message="Password reset. You can sign in now.")
 

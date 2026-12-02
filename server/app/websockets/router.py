@@ -59,5 +59,5 @@ async def websocket_endpoint(websocket: WebSocket, token: str | None = None, pro
     except WebSocketDisconnect:
         pass
     finally:
-        for channel, queue in zip(channels, queues):
+        for channel, queue in zip(channels, queues, strict=False):
             await unsubscribe(channel, queue)

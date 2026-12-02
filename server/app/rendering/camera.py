@@ -211,17 +211,20 @@ def ken_burns_start_end(
     end = {"x": 0.5, "y": 0.5, "scale": 1.0}
     travel = 0.05 + intensity * 0.22
     zoom = 1.0 + intensity * 0.35
+    def framing(x: float, y: float, scale: float) -> dict[str, float]:
+        return {"x": x, "y": y, "scale": scale}
+
     mapping = {
-        "pan_left": ({"x": 0.5 + travel / 2, "y": 0.5, "scale": 1.06}, {"x": 0.5 - travel / 2, "y": 0.5, "scale": 1.06}),
-        "pan_right": ({"x": 0.5 - travel / 2, "y": 0.5, "scale": 1.06}, {"x": 0.5 + travel / 2, "y": 0.5, "scale": 1.06}),
-        "tilt_up": ({"x": 0.5, "y": 0.5 + travel / 2, "scale": 1.06}, {"x": 0.5, "y": 0.5 - travel / 2, "scale": 1.06}),
-        "tilt_down": ({"x": 0.5, "y": 0.5 - travel / 2, "scale": 1.06}, {"x": 0.5, "y": 0.5 + travel / 2, "scale": 1.06}),
-        "zoom_in": ({"x": focus_x, "y": focus_y, "scale": 1.0}, {"x": focus_x, "y": focus_y, "scale": zoom}),
-        "zoom_out": ({"x": focus_x, "y": focus_y, "scale": zoom}, {"x": focus_x, "y": focus_y, "scale": 1.0}),
-        "dolly_in": ({"x": 0.5, "y": 0.5, "scale": 1.0}, {"x": focus_x, "y": focus_y, "scale": 1.0 + intensity * 0.5}),
-        "dolly_out": ({"x": focus_x, "y": focus_y, "scale": 1.0 + intensity * 0.5}, {"x": 0.5, "y": 0.5, "scale": 1.0}),
-        "tracking": ({"x": 0.5 + travel / 2, "y": 0.5, "scale": 1.08}, {"x": 0.5 - travel / 2, "y": 0.5, "scale": 1.08}),
-        "vertical": ({"x": 0.5, "y": 0.5 + travel / 3, "scale": 1.05}, {"x": 0.5, "y": 0.5 - travel / 3, "scale": 1.05}),
+        "pan_left": (framing(0.5 + travel / 2, 0.5, 1.06), framing(0.5 - travel / 2, 0.5, 1.06)),
+        "pan_right": (framing(0.5 - travel / 2, 0.5, 1.06), framing(0.5 + travel / 2, 0.5, 1.06)),
+        "tilt_up": (framing(0.5, 0.5 + travel / 2, 1.06), framing(0.5, 0.5 - travel / 2, 1.06)),
+        "tilt_down": (framing(0.5, 0.5 - travel / 2, 1.06), framing(0.5, 0.5 + travel / 2, 1.06)),
+        "zoom_in": (framing(focus_x, focus_y, 1.0), framing(focus_x, focus_y, zoom)),
+        "zoom_out": (framing(focus_x, focus_y, zoom), framing(focus_x, focus_y, 1.0)),
+        "dolly_in": (framing(0.5, 0.5, 1.0), framing(focus_x, focus_y, 1.0 + intensity * 0.5)),
+        "dolly_out": (framing(focus_x, focus_y, 1.0 + intensity * 0.5), framing(0.5, 0.5, 1.0)),
+        "tracking": (framing(0.5 + travel / 2, 0.5, 1.08), framing(0.5 - travel / 2, 0.5, 1.08)),
+        "vertical": (framing(0.5, 0.5 + travel / 3, 1.05), framing(0.5, 0.5 - travel / 3, 1.05)),
     }
     if movement in mapping:
         start, end = mapping[movement]

@@ -4,7 +4,6 @@ import hashlib
 import json
 import math
 import re
-from typing import Any
 
 import cv2
 import numpy as np
@@ -280,7 +279,10 @@ def analyze_image(
     if lines is not None:
         angles = []
         for line in lines[:60]:
-            x1, y1, x2, y2 = line[0]
+            coords = np.asarray(line).reshape(-1)
+            if coords.size < 4:
+                continue
+            x1, y1, x2, y2 = (int(value) for value in coords[:4])
             angle = math.degrees(math.atan2(y2 - y1, x2 - x1))
             if -35 < angle < 35:
                 angles.append(angle)

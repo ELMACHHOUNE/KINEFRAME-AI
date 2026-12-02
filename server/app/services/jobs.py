@@ -41,7 +41,6 @@ class JobService:
             "error": None,
             "result_export_id": None,
             "settings": settings,
-            "idempotency_key": idempotency_key,
             "attempts": 0,
             "max_attempts": 2,
             "created_at": utcnow(),
@@ -50,6 +49,8 @@ class JobService:
             "updated_at": utcnow(),
             **(extra or {}),
         }
+        if idempotency_key:
+            doc["idempotency_key"] = idempotency_key
         return await self.jobs.create_job(doc)
 
     async def get(self, job_id: str, owner_id: str) -> dict[str, Any]:

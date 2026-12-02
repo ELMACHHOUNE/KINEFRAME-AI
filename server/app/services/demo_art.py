@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import io
-import math
 import random
-from typing import Any
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -190,7 +188,7 @@ def build_sheet(panels: list[tuple[str, bytes]]) -> bytes:
     draw = ImageDraw.Draw(sheet)
     draw.rectangle([10, 10, 1910, 1070], outline=(30, 28, 34), width=4)
     positions = [(40, 40), (680, 40), (1320, 40), (40, 560), (680, 560), (1320, 560)]
-    for (name, data), (x, y) in zip(panels, positions):
+    for (_name, data), (x, y) in zip(panels, positions, strict=False):
         image = Image.open(io.BytesIO(data)).convert("RGB").resize((560, 315))
         sheet.paste(image, (x, y))
         draw.rectangle([x - 2, y - 2, x + 562, y + 317], outline=(34, 32, 40), width=3)

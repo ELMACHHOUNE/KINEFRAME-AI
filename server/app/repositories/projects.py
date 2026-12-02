@@ -3,8 +3,6 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from bson import ObjectId
-
 from app.repositories.base import BaseRepository, document_out
 from app.utils import oid, utcnow
 
@@ -100,7 +98,8 @@ class AssetRepository(BaseRepository):
             {"$match": {"project_id": oid(project_id)}},
             {"$group": {"_id": None, "total": {"$sum": "$size_bytes"}}},
         ]
-        result = await self.col.aggregate(pipeline).to_list(length=1)
+        cursor = await self.col.aggregate(pipeline)
+        result = await cursor.to_list(length=1)
         return int(result[0]["total"]) if result else 0
 
     async def user_storage_bytes(self, owner_id: str) -> int:
@@ -108,7 +107,8 @@ class AssetRepository(BaseRepository):
             {"$match": {"owner_id": oid(owner_id)}},
             {"$group": {"_id": None, "total": {"$sum": "$size_bytes"}}},
         ]
-        result = await self.col.aggregate(pipeline).to_list(length=1)
+        cursor = await self.col.aggregate(pipeline)
+        result = await cursor.to_list(length=1)
         return int(result[0]["total"]) if result else 0
 
     async def all_for_project(self, project_id: str) -> list[dict[str, Any]]:
@@ -239,4 +239,11 @@ class ShotRepository(BaseRepository):
         return document_out(await self.col.find_one({"panel_id": oid(panel_id)}))
 
     async def create_shot(self, doc: dict[str, Any]) -> dict[str, Any]:
-        return await self.insert(doc)
+        payload = dict(doc)
+        payload["project_id"] = oid(payload.get("project_id"), field="project_id")
+        payload["owner_id"] = oid(payload.get("owner_id"), field="owner_id")
+        if payload.get("panel_id"):
+            payload["panel_id"] = oid(payload["panel_id"], field="panel_id")
+        if payload.get("panel_asset_id"):
+            payload["panel_asset_id"] = oid(payload["panel_asset_id"], field="panel_asset_id")
+        return await self.insert(payload)

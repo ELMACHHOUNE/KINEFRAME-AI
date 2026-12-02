@@ -10,13 +10,18 @@ from app.ai.providers.vision import get_provider, provider_status
 from app.core.config import settings
 from app.core.exceptions import NotFoundError, ProviderUnavailableError
 from app.core.logging import get_logger
-from app.repositories.content import AiUsageRepository, AnalysisRepository
-from app.repositories.projects import AssetRepository, PanelRepository, ProjectRepository, ShotRepository
 from app.rendering.camera import ken_burns_start_end
+from app.repositories.content import AiUsageRepository, AnalysisRepository
+from app.repositories.projects import (
+    AssetRepository,
+    PanelRepository,
+    ProjectRepository,
+    ShotRepository,
+)
 from app.schemas.analysis import PanelAnalysis
 from app.schemas.timeline import CameraKeyframe, ClipTransition
 from app.storage import get_storage
-from app.utils import clamp, seconds_to_frames, utcnow
+from app.utils import seconds_to_frames, utcnow
 
 logger = get_logger(__name__)
 
@@ -151,7 +156,7 @@ class AnalysisService:
                         timeout=settings.ai_timeout_seconds,
                     )
                     success = True
-                except (ProviderUnavailableError, asyncio.TimeoutError, Exception) as exc:  # noqa: BLE001
+                except (TimeoutError, ProviderUnavailableError, Exception) as exc:  # noqa: BLE001
                     logger.warning(
                         "ai_provider_fallback",
                         extra={"event": "ai_provider_fallback", "reason": str(exc)[:300]},

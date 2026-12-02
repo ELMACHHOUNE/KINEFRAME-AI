@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import subprocess
 from typing import Any
@@ -165,7 +166,5 @@ def ffprobe_duration(data: bytes) -> float | None:
     except (ValueError, OSError) as exc:
         raise ValidationError("Unsupported audio file") from exc
     finally:
-        try:
+        with contextlib.suppress(OSError):
             os.unlink(path)
-        except OSError:
-            pass

@@ -34,7 +34,7 @@ export function Register() {
         <form className="mt-8 space-y-4" onSubmit={onSubmit}>
           <div><Label htmlFor="name">Name</Label><Input id="name" name="name" autoComplete="name" required minLength={2} /></div>
           <div><Label htmlFor="email">Email</Label><Input id="email" name="email" type="email" autoComplete="email" required /></div>
-          <div><Label htmlFor="password">Password</Label><Input id="password" name="password" type="password" autoComplete="new-password" required minLength={8} /><p className="mt-1 text-[11px] text-muted">At least 8 characters with letters and numbers.</p></div>
+          <div><Label htmlFor="password">Password</Label><Input id="password" name="password" type="password" autoComplete="new-password" required minLength={8} pattern="(?=.*[A-Za-z])(?=.*\d).{8,}" /><p className="mt-1 text-[11px] text-muted">At least 8 characters with letters and numbers.</p></div>
           <Button type="submit" className="w-full" disabled={busy}>{busy ? "Creating account..." : "Create account"}</Button>
         </form>
         <p className="mt-6 text-center text-sm text-muted">Already have an account? <Link to="/login" className="text-accentHover hover:underline">Sign in</Link></p>

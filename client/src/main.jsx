@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import ReactDOM from "react-dom/client";
+import { StrictMode, useEffect } from "react";
+import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { useAuthStore } from "./lib/store";
 import "./index.css";
@@ -19,8 +19,8 @@ function Root() {
   return <App />;
 }
 
-ReactDOM.createRoot(document.getElementById("root")).render(
-  <React.StrictMode>
+createRoot(document.getElementById("root")).render(
+  <StrictMode>
     <Root />
-  </React.StrictMode>,
+  </StrictMode>,
 );

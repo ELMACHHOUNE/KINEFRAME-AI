@@ -51,12 +51,23 @@ export function titleCase(value = "") {
 }
 
 export function errorMessage(error, fallback = "Something went wrong.") {
-  return (
-    error?.response?.data?.error?.message ||
-    error?.response?.data?.detail?.[0]?.msg ||
-    error?.message ||
-    fallback
-  );
+  const data = error?.response?.data;
+  const message = data?.error?.message || data?.detail?.[0]?.msg || error?.message || fallback;
+  const details = data?.error?.details || data?.detail;
+  if (!details) return message;
+  if (Array.isArray(details)) {
+    const fields = details
+      .map((detail) => {
+        const field = Array.isArray(detail.loc) ? detail.loc.slice(1).join(".") : detail.field;
+        const text = detail.msg || detail.message || JSON.stringify(detail);
+        return field ? `${field}: ${text}` : text;
+      })
+      .filter(Boolean)
+      .join("; ");
+    return fields ? `${message}: ${fields}` : message;
+  }
+  if (typeof details === "string") return `${message}: ${details}`;
+  return `${message}: ${JSON.stringify(details)}`;
 }
 
 export function getCookie(name) {

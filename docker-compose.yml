@@ -6,7 +6,7 @@ services:
     container_name: kineframe-nginx
     restart: unless-stopped
     ports:
-      - "8080:80"
+      - "${NGINX_HOST_PORT:-8080}:80"
     volumes:
       - ./infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
@@ -30,6 +30,11 @@ services:
     restart: unless-stopped
     expose:
       - "80"
+    ports:
+      - "${CLIENT_HOST_PORT:-3000}:80"
+    depends_on:
+      api:
+        condition: service_healthy
     networks:
       - kineframe
 
@@ -41,13 +46,15 @@ services:
     restart: unless-stopped
     expose:
       - "8000"
+    ports:
+      - "${API_HOST_PORT:-8000}:8000"
     environment:
       APP_NAME: KINEFRAME AI
       APP_ENV: ${APP_ENV:-development}
       APP_DEBUG: "false"
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:8080}
       API_BASE_URL: /api/v1
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost,http://localhost:3000}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
 
       MONGODB_URL: mongodb://${MONGO_APP_USERNAME:-kineframe}:${MONGO_APP_PASSWORD}@mongodb:27017/${MONGO_INITDB_DATABASE:-kineframe}?authSource=${MONGO_INITDB_DATABASE:-kineframe}
@@ -193,6 +200,10 @@ services:
     volumes:
       - mongodb-data:/data/db
       - ./infrastructure/mongodb:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "${MONGO_HOST_PORT:-27018}:27017"
+    expose:
+      - "27017"
     networks:
       - kineframe
     healthcheck:
@@ -209,6 +220,10 @@ services:
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis-data:/data
+    ports:
+      - "${REDIS_HOST_PORT:-6380}:6379"
+    expose:
+      - "6379"
     networks:
       - kineframe
     healthcheck:
@@ -234,8 +249,11 @@ services:
       - rustfs-data:/data
       - rustfs-logs:/logs
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "${RUSTFS_HOST_PORT:-9000}:9000"
+      - "${RUSTFS_CONSOLE_HOST_PORT:-9001}:9001"
+    expose:
+      - "9000"
+      - "9001"
     networks:
       - kineframe
     healthcheck:

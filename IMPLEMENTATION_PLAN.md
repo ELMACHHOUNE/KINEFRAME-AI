@@ -24,7 +24,7 @@ only after the slice is verified. No fake progress, no placeholder render downlo
 | Backend | Python 3.13 (verified locally; prompt allows a verified compatible stable version), FastAPI, Pydantic 2 |
 | Mongo driver | Official PyMongo `AsyncMongoClient` (async API), no Motor dependency |
 | Redis | Optional at runtime. Redis-backed Celery/events in Docker; in-process fallback for a single developer machine |
-| Storage | Adapter pattern: local filesystem (default dev) / S3-compatible MinIO (Docker/prod). Private keys, authorized downloads |
+| Storage | Adapter pattern: local filesystem (default dev) / S3-compatible RustFS (Docker/prod). Private keys, authorized downloads |
 | Tasks | Celery queues in production; automatic in-process background dispatcher when Redis is unavailable (`TASK_MODE=auto`) |
 | Rendering | FFmpeg/FFprobe invoked with argument arrays (never shell strings); exact keyframe interpolation shared with the client |
 | AI baseline | Real OpenCV/Pillow `RuleBasedProvider`: contour panel detection, reading order, shot-scale heuristics, duration/camera rules |
@@ -52,7 +52,7 @@ only after the slice is verified. No fake progress, no placeholder render downlo
 - [x] Monorepo folders, Vite/React/Tailwind config, design tokens.
 - [x] FastAPI app, settings, structured logging, exception envelope, request IDs.
 - [x] Mongo connection/index initialization, storage adapter, health checks.
-- [x] Docker Compose dev/prod/gpu, Nginx, MinIO init, Makefile.
+- [x] Docker Compose dev/prod/gpu, Nginx, RustFS init, Makefile.
 - Acceptance: `/health/live`, `/health/ready`, `/system/capabilities` respond; client builds.
 
 ### Phase 2 — Auth and projects

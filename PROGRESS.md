@@ -14,7 +14,7 @@ Last updated: 2026-12-02
 | Phase | Status |
 |---|---|
 | 0 Architecture and planning | completed |
-| 1 Infrastructure foundation | backend core plus verified Docker/Nginx/MinIO/Celery/Redis stack complete |
+| 1 Infrastructure foundation | backend core plus verified Docker/Nginx/RustFS/Celery/Redis stack complete |
 | 2 Auth and projects | backend complete; React auth/project shell complete |
 | 3 Storyboard ingestion and vision | backend complete; React upload/panel review complete |
 | 4 AI analysis | backend complete; React analysis view complete |
@@ -37,7 +37,7 @@ Last updated: 2026-12-02
 - Timeline-authoritative FFmpeg rendering: camera interpolation, transitions, audio, captions, MP4 and WebM muxing, persistent jobs, cancellation, retries, idempotency, and FFprobe validation.
 - Export reports: timeline JSON, shot CSV, camera report, analysis report, contact sheet, PDF report, ZIP package, and SRT.
 - Demo project service with real seeded panels, shots, timeline, and assets.
-- Local filesystem storage plus S3/MinIO adapter; authenticated streaming downloads; S3 startup initializes/creates the bucket; missing S3 keys map to `FileNotFoundError`.
+- Local filesystem storage plus S3/RustFS adapter; authenticated streaming downloads; S3 startup initializes/creates the bucket; missing S3 keys map to `FileNotFoundError`.
 - Analysis cache is scoped by `cache_key` and `panel_id`, so repeated identical artwork in a new project still creates a current-panel analysis record and supports camera/duration suggestions.
 
 ## Frontend
@@ -91,17 +91,18 @@ Manual API pipeline smoke:
 
 ## Docker stack
 
-- `docker-compose.yml` defines `nginx`, `client`, `api`, `worker-image`, `worker-ai`, `worker-render`, `mongodb`, `redis`, and `minio`.
+- `docker-compose.yml` defines `nginx`, `client`, `api`, `worker-image`, `worker-ai`, `worker-render`, `mongodb`, `redis`, and `rustfs`.
 - Production images: `server/Dockerfile` and `client/Dockerfile`; API runs as non-root with FFmpeg/FFprobe; client builds Vite then serves static assets with Nginx.
-- API and workers use `STORAGE_DRIVER=s3`, `S3_ENDPOINT=http://minio:9000`, `TASK_MODE=celery`, `REDIS_URL`, `CELERY_BROKER_URL`, and `CELERY_RESULT_BACKEND`.
+- API and workers use `STORAGE_DRIVER=s3`, `S3_ENDPOINT=http://rustfs:9000`, `TASK_MODE=celery`, `REDIS_URL`, `CELERY_BROKER_URL`, and `CELERY_RESULT_BACKEND`.
 - Celery queues: `image_processing`, `ai_analysis`, `video_rendering`.
-- Persistent volumes: `kineframe-storage`, `mongodb-data`, `redis-data`, `minio-data`.
+- Persistent volumes: `kineframe-storage`, `mongodb-data`, `redis-data`, `rustfs-data`, `rustfs-logs`.
+- Explicit ports: Nginx `${NGINX_HOST_PORT:-8080}:80`, client `${CLIENT_HOST_PORT:-3000}:80`, API `${API_HOST_PORT:-8000}:8000`, MongoDB `${MONGO_HOST_PORT:-27018}:27017`, Redis `${REDIS_HOST_PORT:-6380}:6379`, RustFS `${RUSTFS_HOST_PORT:-9000}:9000`, RustFS console `${RUSTFS_CONSOLE_HOST_PORT:-9001}:9001`; internal ports remain explicit; Celery workers have no host-published port.
 - Nginx reverse-proxies `/api`, `/ws`, `/api/v1/ws`, `/health`, `/docs`, and `/openapi.json`; SPA fallback; security headers; dynamic Docker DNS; 52 MiB uploads.
-- MinIO image: `cgr.dev/chainguard/minio:latest` because current MinIO community container images are not reliably available; `mc ready local` healthcheck.
+- RustFS image: `rustfs/rustfs:latest`; `/health` healthcheck; RustFS S3 port `9000`, console `9001`.
 - MongoDB 7 initializes `kineframe`, creates collections, and creates an app user; application startup also reconciles required indexes and creates the S3 bucket.
 - `.env.example`, `.dockerignore`, `Makefile`, `infrastructure/scripts/wait-for-health.sh`, `backup.sh`, `restore.sh`.
 - Added `packaging>=24.0` for Celery/Kombu.
-- S3 `PutObject` no longer forces `ServerSideEncryption=AES256`, allowing MinIO without KES/KMS; objects remain private in a persistent bucket.
+- S3 `PutObject` no longer forces `ServerSideEncryption=AES256`, allowing RustFS without KMS; objects remain private in a persistent bucket.
 
 Usage:
 
@@ -110,7 +111,7 @@ cp .env.example .env
 # replace placeholder secrets
 docker compose up --build -d
 # app: http://localhost:8080
-# MinIO console: http://localhost:9001
+# RustFS console: http://localhost:9001
 docker compose ps
 docker compose logs -f
 docker compose down
@@ -129,11 +130,11 @@ Results:
 
 - `docker compose config` passed.
 - All images built successfully.
-- All services started; API/client/MongoDB/Redis/MinIO are healthy; Celery worker HTTP healthchecks are disabled because workers expose no HTTP port.
+- All services started; API/client/MongoDB/Redis/RustFS are healthy; Celery worker HTTP healthchecks are disabled because workers expose no HTTP port.
 - `GET http://localhost:8080/health/ready` returned `200` with `status=ok`, `database=ok`, `storage=ok`, `redis=ok`.
 - Nginx syntax check passed.
 - Full container smoke passed against `http://localhost:8080/api/v1`: register, upload, Celery `Detected 2 panels`, Celery `Analyzed 2 panels`, 155-frame timeline, Celery render completed, MP4 download `200`, `video/mp4`, `ftyp`.
-- `S3Storage` upload/read works against MinIO.
+- `S3Storage` upload/read works against RustFS.
 - Backend Ruff and `7 passed` pytest suite passed after Docker changes.
 
 ## Known issues and limitations

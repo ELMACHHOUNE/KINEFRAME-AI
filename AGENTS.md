@@ -15,14 +15,14 @@ It must remain a functional application — never a static mockup, never fake AI
 - `server/app/ai/` — provider adapters + OpenCV/vision/cinematography pipeline.
 - `server/app/rendering/` — deterministic FFmpeg animatic renderer.
 - `server/app/workers/` — Celery workers; in-process fallback when Redis is absent (`TASK_MODE=auto`).
-- `infrastructure/` — Nginx, Mongo init, MinIO, monitoring, scripts.
+- `infrastructure/` — Nginx, Mongo init, RustFS, monitoring, scripts.
 - `docs/` — architecture, design, API, AI, rendering, security, deployment, evaluation, ADRs.
 
 Key rules:
 
 1. MongoDB is authoritative for users/projects/panels/shots/timelines/jobs/exports.
 2. Redis is transient (cache, queue, events, rate limit). Never permanent truth.
-3. Media lives in object storage (local adapter or MinIO/S3), never in Mongo documents.
+3. Media lives in object storage (local adapter or RustFS/S3), never in Mongo documents.
 4. The timeline is the single authoritative representation used by preview and export.
 5. Timeline timing is integer frames. Convert at API/UI boundaries.
 6. Expensive work runs in workers, never inside HTTP handlers.

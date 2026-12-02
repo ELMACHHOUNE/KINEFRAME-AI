@@ -4,9 +4,9 @@ Last updated: 2026-12-02
 
 ## Environment facts
 
-- Python 3.13.1, Node 24.22.1, npm 11.19.1, FFmpeg/FFprobe 9.1 installed.
+- Python 3.13.1, Node 24.22.1, npm 12.2.3, FFmpeg/FFprobe 9.1 installed.
 - MongoDB running locally at `127.0.0.1:27017`.
-- Redis not running; Docker Desktop daemon not running. The backend uses the in-process task/event fallback locally.
+- Local Redis is not running outside Docker; Docker Desktop daemon is running. Non-Docker local mode uses in-process fallback; the Docker stack uses real Redis/Celery.
 - Windows 11, 32 GB RAM, Ryzen 7 PRO 5850U. CPU-only baseline.
 
 ## Phase status
@@ -14,13 +14,13 @@ Last updated: 2026-12-02
 | Phase | Status |
 |---|---|
 | 0 Architecture and planning | completed |
-| 1 Infrastructure foundation | backend core and local storage complete; Docker/Nginx/MinIO unverified |
-| 2 Auth and projects | backend complete; frontend pending |
-| 3 Storyboard ingestion and vision | backend complete; frontend pending |
-| 4 AI analysis | backend complete; frontend pending |
-| 5 Cinematic editor | backend timeline APIs complete; editor UI pending |
-| 6 Rendering engine | MP4 and WebM backend paths verified; render UI pending |
-| 7 Premium UI, demo, i18n | pending |
+| 1 Infrastructure foundation | backend core plus verified Docker/Nginx/MinIO/Celery/Redis stack complete |
+| 2 Auth and projects | backend complete; React auth/project shell complete |
+| 3 Storyboard ingestion and vision | backend complete; React upload/panel review complete |
+| 4 AI analysis | backend complete; React analysis view complete |
+| 5 Cinematic editor | backend timeline APIs complete; core editor UI and shot inspector complete |
+| 6 Rendering engine | MP4 and WebM backend paths verified; render queue/export UI complete |
+| 7 Premium UI, demo, i18n | core cinematic UI complete; full i18n and polished demo pending |
 | 8 Production readiness | partial: security and tests started; CI/docs/backups pending |
 | 9 Final validation | pending |
 
@@ -37,7 +37,19 @@ Last updated: 2026-12-02
 - Timeline-authoritative FFmpeg rendering: camera interpolation, transitions, audio, captions, MP4 and WebM muxing, persistent jobs, cancellation, retries, idempotency, and FFprobe validation.
 - Export reports: timeline JSON, shot CSV, camera report, analysis report, contact sheet, PDF report, ZIP package, and SRT.
 - Demo project service with real seeded panels, shots, timeline, and assets.
-- Local filesystem storage plus S3/MinIO adapter; authenticated streaming downloads.
+- Local filesystem storage plus S3/MinIO adapter; authenticated streaming downloads; S3 startup initializes/creates the bucket; missing S3 keys map to `FileNotFoundError`.
+- Analysis cache is scoped by `cache_key` and `panel_id`, so repeated identical artwork in a new project still creates a current-panel analysis record and supports camera/duration suggestions.
+
+## Frontend
+
+- React 18 + Vite 5 JavaScript/JSX application under `client/`.
+- Tailwind 3 cinematic dark-first design system with light mode, local fonts, fine borders, filmstrip motifs, controlled gradients, and reduced-motion support.
+- Radix shadcn-style primitives for dialogs, tabs, and tooltips; Sonner toasts; Lucide icons; React Router; TanStack Query; Zustand; Axios.
+- Auth flow with in-memory access token, HttpOnly refresh cookie, CSRF header, session bootstrap, login, registration, and logout.
+- Public landing page and private app shell with overview, projects, core cinematic editor, render queue, export library, and settings.
+- Core workspace supports authenticated storyboard import, real panel detection jobs, AI analysis, timeline generation, shot inspection/editing, integer-frame playback, camera interpolation, panel review, MP4/WebM render settings, cancellation, progress, and authenticated export downloads.
+- Real panel thumbnails are fetched with authentication and rendered through object URLs.
+- Frontend unit tests cover camera interpolation, utilities, and landing rendering.
 
 ## Verification executed
 
@@ -53,6 +65,19 @@ Results:
 - Pytest: `7 passed` (unit tests for detection/timeline/analysis fields and one real MongoDB API pipeline test).
 - Test runs set `MONGODB_DATABASE=kineframe_test`, `TASK_MODE=inline`, and a temporary local storage directory.
 
+```bash
+cd client
+npm run lint
+npm run test
+npm run build
+```
+
+Results:
+
+- ESLint: passed.
+- Vitest: `3 passed` test files, `10 passed` tests.
+- Production Vite build: passed. `npm run test` maps to `vitest run`; on npm 12.2.3, `npm run test -- --run` is intercepted by npm and reports an unknown CLI flag, so `npm run test` is the working invocation.
+
 Manual API pipeline smoke:
 
 - Uploaded a synthetic 1600x900 sheet with two panels and inner artwork.
@@ -64,10 +89,57 @@ Manual API pipeline smoke:
 - Draft WebM render completed and downloaded as `video/webm` with EBML magic (`1a 45 df a3`).
 - Root and versioned health endpoints return `200`.
 
+## Docker stack
+
+- `docker-compose.yml` defines `nginx`, `client`, `api`, `worker-image`, `worker-ai`, `worker-render`, `mongodb`, `redis`, and `minio`.
+- Production images: `server/Dockerfile` and `client/Dockerfile`; API runs as non-root with FFmpeg/FFprobe; client builds Vite then serves static assets with Nginx.
+- API and workers use `STORAGE_DRIVER=s3`, `S3_ENDPOINT=http://minio:9000`, `TASK_MODE=celery`, `REDIS_URL`, `CELERY_BROKER_URL`, and `CELERY_RESULT_BACKEND`.
+- Celery queues: `image_processing`, `ai_analysis`, `video_rendering`.
+- Persistent volumes: `kineframe-storage`, `mongodb-data`, `redis-data`, `minio-data`.
+- Nginx reverse-proxies `/api`, `/ws`, `/api/v1/ws`, `/health`, `/docs`, and `/openapi.json`; SPA fallback; security headers; dynamic Docker DNS; 52 MiB uploads.
+- MinIO image: `cgr.dev/chainguard/minio:latest` because current MinIO community container images are not reliably available; `mc ready local` healthcheck.
+- MongoDB 7 initializes `kineframe`, creates collections, and creates an app user; application startup also reconciles required indexes and creates the S3 bucket.
+- `.env.example`, `.dockerignore`, `Makefile`, `infrastructure/scripts/wait-for-health.sh`, `backup.sh`, `restore.sh`.
+- Added `packaging>=24.0` for Celery/Kombu.
+- S3 `PutObject` no longer forces `ServerSideEncryption=AES256`, allowing MinIO without KES/KMS; objects remain private in a persistent bucket.
+
+Usage:
+
+```bash
+cp .env.example .env
+# replace placeholder secrets
+docker compose up --build -d
+# app: http://localhost:8080
+# MinIO console: http://localhost:9001
+docker compose ps
+docker compose logs -f
+docker compose down
+```
+
+Verified:
+
+```bash
+docker compose config --quiet
+docker compose build
+docker compose up -d
+docker compose exec nginx nginx -t
+```
+
+Results:
+
+- `docker compose config` passed.
+- All images built successfully.
+- All services started; API/client/MongoDB/Redis/MinIO are healthy; Celery worker HTTP healthchecks are disabled because workers expose no HTTP port.
+- `GET http://localhost:8080/health/ready` returned `200` with `status=ok`, `database=ok`, `storage=ok`, `redis=ok`.
+- Nginx syntax check passed.
+- Full container smoke passed against `http://localhost:8080/api/v1`: register, upload, Celery `Detected 2 panels`, Celery `Analyzed 2 panels`, 155-frame timeline, Celery render completed, MP4 download `200`, `video/mp4`, `ftyp`.
+- `S3Storage` upload/read works against MinIO.
+- Backend Ruff and `7 passed` pytest suite passed after Docker changes.
+
 ## Known issues and limitations
 
-- Frontend is still an empty scaffold; no user-facing application exists yet.
-- Docker, Nginx, MinIO, Celery, and Redis-backed cross-process behavior are unverified because Docker/Redis are unavailable locally.
+- The editor is a functional core, not yet a full Konva Camera Director with drag/resize rectangles, drag-and-drop timeline ordering, splitting, snapping, audio tracks, undo/redo, or keyboard shortcuts.
+- Full French/English i18n, public docs pages, render queue WebSocket integration, and frontend E2E tests remain pending.
 - Panel detection is heuristic. Nested-frame suppression is tuned for storyboard panels and may reject intentionally nested panel artwork.
 - `app/services/analysis.py` still has broad exception fallback and unused state that should be cleaned up.
 - The local vision provider can perform blocking generation inside async code; it is optional and lazy but needs an executor.
@@ -76,7 +148,7 @@ Manual API pipeline smoke:
 
 ## Next steps
 
-1. Scaffold the React/Vite/Tailwind frontend and implement the upload -> detect -> analyze -> timeline -> render -> download slice.
+1. Expand the core editor toward full Camera Director and multitrack timeline requirements.
 2. Add a gated FFprobe render smoke test and clean up test database records.
-3. Verify Docker Compose, Nginx, MinIO, and Redis/Celery when the Docker daemon is available.
-4. Add frontend unit/E2E tests, CI, backup/restore docs, and production configuration checks.
+3. Add production TLS overrides, monitoring profile, CI builds, and hardening checks.
+4. Add full i18n, frontend E2E tests, CI, backup/restore docs, and production configuration checks.

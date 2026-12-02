@@ -8,6 +8,7 @@ module.exports = {
   settings: { react: { version: "detect" } },
   rules: {
     "no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+    "react/jsx-uses-vars": "error",
     "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
   },
   overrides: [

@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, RefreshCw, Video } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { errorMessage, formatBytes, formatRelative, formatTimecode, statusTone, titleCase } from "@/lib/utils";
+import { errorMessage, formatRelative, formatTimecode, statusTone, titleCase } from "@/lib/utils";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { Badge } from "@/components/ui/badge";

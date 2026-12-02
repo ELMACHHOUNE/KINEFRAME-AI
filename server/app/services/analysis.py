@@ -130,7 +130,7 @@ class AnalysisService:
                 "target_duration_seconds": target,
             }
             key = cache_key_for(data, provider.id, provider.model_id, settings.ai_prompt_version, config)
-            cached = None if force else await self.analyses.find_cached(key)
+            cached = None if force else await self.analyses.find_cached(key, panel_id=panel["id"])
             did_fallback = False
             if cached:
                 try:

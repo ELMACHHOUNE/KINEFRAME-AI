@@ -123,13 +123,18 @@ class S3Storage(StorageAdapter):
             Key=key,
             Body=data,
             ContentType=content_type,
-            ServerSideEncryption="AES256",
         )
 
     async def read_bytes(self, key: str) -> bytes:
         def _read() -> bytes:
-            response = self.client.get_object(Bucket=self.bucket, Key=key)
-            return response["Body"].read()
+            try:
+                response = self.client.get_object(Bucket=self.bucket, Key=key)
+                return response["Body"].read()
+            except Exception as exc:  # noqa: BLE001
+                error_code = str(getattr(exc, "response", {}).get("Error", {}).get("Code", ""))
+                if error_code in {"NoSuchKey", "404", "NotFound"}:
+                    raise FileNotFoundError(key) from exc
+                raise
 
         return await asyncio.to_thread(_read)
 

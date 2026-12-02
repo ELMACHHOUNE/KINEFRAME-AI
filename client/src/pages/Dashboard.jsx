@@ -3,13 +3,12 @@ import { Link } from "react-router-dom";
 import { ArrowRight, CheckCircle2, Clapperboard, Clock3, FolderKanban, HardDrive, Sparkles, Video } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/lib/store";
-import { formatBytes, formatRelative, statusTone, titleCase } from "@/lib/utils";
+import { formatBytes, formatRelative, titleCase } from "@/lib/utils";
 import { PageHeader } from "@/components/PageHeader";
 import { ProjectCard } from "@/components/ProjectCard";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function Dashboard() {

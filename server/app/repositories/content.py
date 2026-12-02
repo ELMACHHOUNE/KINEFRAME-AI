@@ -9,9 +9,12 @@ from app.utils import oid, utcnow
 class AnalysisRepository(BaseRepository):
     collection_name = "analyses"
 
-    async def find_cached(self, cache_key: str) -> dict[str, Any] | None:
+    async def find_cached(self, cache_key: str, panel_id: str | None = None) -> dict[str, Any] | None:
+        query: dict[str, Any] = {"cache_key": cache_key}
+        if panel_id:
+            query["panel_id"] = oid(panel_id)
         return document_out(
-            await self.col.find_one({"cache_key": cache_key}, sort=[("created_at", -1)])
+            await self.col.find_one(query, sort=[("created_at", -1)])
         )
 
     async def create_analysis(

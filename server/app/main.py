@@ -13,7 +13,7 @@ from app.core.redis import close_redis, init_redis
 from app.middleware.setup import install_error_handlers, install_middleware
 from app.schemas.system import HealthOut
 from app.services.events import set_main_loop, start_listener, stop_listener
-from app.storage import get_storage
+from app.storage import init_storage
 from app.websockets.router import router as websocket_router
 
 configure_logging(settings.log_level)
@@ -28,7 +28,7 @@ async def lifespan(app: FastAPI):
     set_main_loop(asyncio.get_running_loop())
     await connect_database()
     await init_redis()
-    get_storage()
+    await init_storage()
     await start_listener()
     logger.info(
         "app_started",

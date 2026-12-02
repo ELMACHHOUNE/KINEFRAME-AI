@@ -74,6 +74,19 @@ export async function fetchAssetBlob(assetId) {
   return response.data;
 }
 
+export async function waitForJob(jobId, timeoutMs = 120000) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    const { data } = await api.get(`/jobs/${jobId}`);
+    if (["completed", "failed", "cancelled"].includes(data.status)) {
+      if (data.status === "failed") throw new Error(data.error || data.message || "Job failed");
+      return data;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 800));
+  }
+  throw new Error("Job timed out");
+}
+
 export async function downloadExport(exportId, filename) {
   const response = await api.get(`/exports/${exportId}/download`, { responseType: "blob" });
   const url = URL.createObjectURL(response.data);

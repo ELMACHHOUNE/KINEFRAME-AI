@@ -34,5 +34,3 @@ export const Button = forwardRef(function Button(
   const Component = asChild ? Slot : "button";
   return <Component ref={ref} className={cn(buttonVariants({ variant, size }), className)} {...props} />;
 });
-
-export { buttonVariants };

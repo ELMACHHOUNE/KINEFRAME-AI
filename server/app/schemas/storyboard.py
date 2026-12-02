@@ -91,3 +91,9 @@ class DetectionResult(PyModel):
 class UploadResult(PyModel):
     storyboard: StoryboardOut
     job_id: str | None = None
+
+
+class UploadBatch(PyModel):
+    items: list[StoryboardOut]
+    job_ids: list[str] = Field(default_factory=list)
+    message: str = ""

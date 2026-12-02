@@ -21,6 +21,8 @@ _rate_windows: dict[str, deque[float]] = defaultdict(deque)
 
 async def init_redis() -> bool:
     global _redis, _available
+    if _redis is not None:
+        return _available
     try:
         _redis = aioredis.from_url(
             settings.redis_url, encoding="utf-8", decode_responses=True, socket_timeout=2

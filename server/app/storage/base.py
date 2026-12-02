@@ -30,6 +30,11 @@ class StorageAdapter(ABC):
     @abstractmethod
     def local_path(self, key: str) -> Path | None: ...
 
+    async def iter_chunks(self, key: str, chunk_size: int = 1024 * 1024):
+        data = await self.read_bytes(key)
+        for index in range(0, len(data), chunk_size):
+            yield data[index : index + chunk_size]
+
 
 class LocalStorage(StorageAdapter):
     def __init__(self, root: str) -> None:
@@ -78,6 +83,15 @@ class LocalStorage(StorageAdapter):
 
     def local_path(self, key: str) -> Path | None:
         return self._path(key)
+
+    async def iter_chunks(self, key: str, chunk_size: int = 1024 * 1024):
+        path = self._path(key)
+        with open(path, "rb") as file:
+            while True:
+                chunk = await asyncio.to_thread(file.read, chunk_size)
+                if not chunk:
+                    break
+                yield chunk
 
 
 class S3Storage(StorageAdapter):
@@ -159,6 +173,15 @@ class S3Storage(StorageAdapter):
 
     def local_path(self, key: str) -> Path | None:
         return None
+
+    async def iter_chunks(self, key: str, chunk_size: int = 1024 * 1024):
+        response = await asyncio.to_thread(self.client.get_object, Bucket=self.bucket, Key=key)
+        body = response["Body"]
+        while True:
+            chunk = await asyncio.to_thread(body.read, chunk_size)
+            if not chunk:
+                break
+            yield chunk
 
 
 _adapter: StorageAdapter | None = None
